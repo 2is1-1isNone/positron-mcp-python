@@ -19,19 +19,24 @@ function sleep(ms) {
 	return new Promise(resolve => setTimeout(resolve, ms));
 }
 
-async function readPort() {
+function readEndpoint() {
+	try {
+		const { port, token } = JSON.parse(fs.readFileSync(PORT_FILE, 'utf-8'));
+		if (port && token) { return { port, token }; }
+	} catch { /* missing or incomplete */ }
+	return null;
+}
+
+async function waitForEndpoint() {
 	for (let i = 0; i < MAX_RETRIES; i++) {
-		try {
-			const data = JSON.parse(fs.readFileSync(PORT_FILE, 'utf-8'));
-			if (data.port) { return data.port; }
-		} catch { /* not ready yet */ }
+		if (readEndpoint()) { return; }
 		await sleep(RETRY_INTERVAL_MS);
 	}
 	process.stderr.write('[mcp-bridge] Timed out waiting for port file: ' + PORT_FILE + '\n');
 	process.exit(1);
 }
 
-function postToMcp(port, body) {
+function postToMcp({ port, token }, body) {
 	return new Promise((resolve, reject) => {
 		const bodyStr = JSON.stringify(body);
 		const req = http.request(
@@ -42,6 +47,7 @@ function postToMcp(port, body) {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
+					'Authorization': `Bearer ${token}`,
 					'Content-Length': Buffer.byteLength(bodyStr),
 				},
 			},
@@ -49,6 +55,11 @@ function postToMcp(port, body) {
 				if (res.statusCode === 202) {
 					// Notification acknowledged - no response to forward
 					resolve(null);
+					res.resume();
+					return;
+				}
+				if (res.statusCode === 401 || res.statusCode === 403) {
+					reject(new Error('Positron MCP server rejected the request (HTTP ' + res.statusCode + ')'));
 					res.resume();
 					return;
 				}
@@ -67,7 +78,7 @@ function postToMcp(port, body) {
 }
 
 async function main() {
-	const port = await readPort();
+	await waitForEndpoint();
 
 	const rl = readline.createInterface({ input: process.stdin, terminal: false });
 
@@ -82,7 +93,10 @@ async function main() {
 			return;
 		}
 		try {
-			const response = await postToMcp(port, msg);
+			// Re-read each time: the port and token change when Positron restarts
+			const endpoint = readEndpoint();
+			if (!endpoint) { throw new Error('Positron MCP server is not running'); }
+			const response = await postToMcp(endpoint, msg);
 			if (response !== null) {
 				process.stdout.write(JSON.stringify(response) + '\n');
 			}

@@ -16,9 +16,9 @@ export async function activate(context: vscode.ExtensionContext) {
 
 	mcpServer = new McpServer();
 	try {
-		const port = await mcpServer.start();
+		const { port, token } = await mcpServer.start();
 		const bridgeSrc = path.join(context.extensionPath, 'bridge', 'bridge.js');
-		writePortFile(port, bridgeSrc);
+		writePortFile(port, token, bridgeSrc);
 
 		log.info(`MCP Python bridge started on port ${port}`);
 		log.info(`Bridge script: ${bridgeDestPath()}`);

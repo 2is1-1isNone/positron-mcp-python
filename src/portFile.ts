@@ -13,6 +13,7 @@ const BRIDGE_DEST = path.join(PORT_DIR, 'mcp-python-bridge.js');
 
 export interface PortFileData {
 	port: number;
+	token: string;
 	bridge: string;
 }
 
@@ -20,12 +21,15 @@ export interface PortFileData {
  * Write the port file and copy the bridge script to ~/.positron/.
  * Called on extension activation after the HTTP server starts.
  */
-export function writePortFile(port: number, bridgeSrcPath: string): void {
-	fs.mkdirSync(PORT_DIR, { recursive: true });
+export function writePortFile(port: number, token: string, bridgeSrcPath: string): void {
+	fs.mkdirSync(PORT_DIR, { recursive: true, mode: 0o700 });
 	// Copy bridge script to a stable location so .mcp.json can reference a fixed path
 	fs.copyFileSync(bridgeSrcPath, BRIDGE_DEST);
-	const data: PortFileData = { port, bridge: BRIDGE_DEST };
-	fs.writeFileSync(PORT_FILE, JSON.stringify(data), 'utf-8');
+	const data: PortFileData = { port, token, bridge: BRIDGE_DEST };
+	// The file holds a secret: recreate it so the owner-only mode always applies.
+	// Windows ignores the mode and relies on the user profile's permissions.
+	deletePortFile();
+	fs.writeFileSync(PORT_FILE, JSON.stringify(data), { encoding: 'utf-8', mode: 0o600, flag: 'wx' });
 }
 
 /**

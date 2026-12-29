@@ -43,6 +43,10 @@ export async function getVariables(): Promise<object[]> {
  * Get a preview of a named dataframe: shape, dtypes, and first 5 rows.
  */
 export async function getDataframe(name: string): Promise<object> {
+	// The name is inserted into Python code below, so allow only a plain identifier
+	if (typeof name !== 'string' || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name)) {
+		throw new Error('Invalid DataFrame name: must be a plain Python variable name.');
+	}
 	const sessionId = await getPythonSessionId();
 	const code = [
 		'import json as _json_mcp',

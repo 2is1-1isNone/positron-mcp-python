@@ -3,6 +3,7 @@
  *  Licensed under the Elastic License 2.0. See LICENSE.txt for license information.
  *--------------------------------------------------------------------------------------------*/
 
+import * as crypto from 'crypto';
 import * as http from 'http';
 import express from 'express';
 import { getVariables, getDataframe, executePython } from './pythonTools.js';
@@ -101,15 +102,39 @@ async function handleMcpMessage(msg: any): Promise<any | null> {
 }
 
 /**
+ * Compares two strings in constant time. Hashing first gives equal-length inputs.
+ */
+function safeEqual(a: string, b: string): boolean {
+	const digest = (s: string) => crypto.createHash('sha256').update(s).digest();
+	return crypto.timingSafeEqual(digest(a), digest(b));
+}
+
+/**
  * HTTP MCP server running inside the extension host.
- * Listens on a random localhost port; port is written to the port file.
+ * Listens on a random localhost port. Every request must carry the per-session
+ * token; the port and token are written to the port file for the bridge.
  */
 export class McpServer {
 	private server: http.Server | undefined;
 	private port: number = 0;
+	private readonly token = crypto.randomBytes(32).toString('hex');
 
-	async start(): Promise<number> {
+	async start(): Promise<{ port: number; token: string }> {
 		const app = express();
+
+		// Authenticate before parsing the body. The Host check blocks DNS rebinding,
+		// and the bridge never sends an Origin header, so its presence means a browser.
+		app.use((req, res, next) => {
+			if (req.headers.host !== `127.0.0.1:${this.port}` || req.headers.origin !== undefined) {
+				res.status(403).end();
+				return;
+			}
+			if (!safeEqual(req.headers.authorization ?? '', `Bearer ${this.token}`)) {
+				res.status(401).end();
+				return;
+			}
+			next();
+		});
 		app.use(express.json());
 
 		app.post('/mcp', async (req, res) => {
@@ -138,7 +163,7 @@ export class McpServer {
 					return reject(new Error('Failed to get server address'));
 				}
 				this.port = addr.port;
-				resolve(this.port);
+				resolve({ port: this.port, token: this.token });
 			});
 			this.server.on('error', reject);
 		});
