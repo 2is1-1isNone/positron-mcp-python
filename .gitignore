@@ -1,0 +1,18 @@
+# Dependencies and build output
+node_modules/
+out/
+*.vsix
+*.log
+
+# Secrets and local config
+.env
+.env.*
+!.env.example
+.npmrc
+.mcp.json
+*.pem
+*.key
+.claude/
+
+# Runtime files
+mcp-python-port.json

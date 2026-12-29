@@ -1,0 +1,50 @@
+{
+	"name": "positron-mcp-python",
+	"displayName": "%displayName%",
+	"description": "%description%",
+	"version": "0.0.1",
+	"publisher": "positron",
+	"private": true,
+	"engines": {
+		"vscode": "^1.70.0"
+	},
+	"categories": [
+		"Other"
+	],
+	"activationEvents": [
+		"onStartupFinished"
+	],
+	"main": "./out/extension",
+	"capabilities": {
+		"virtualWorkspaces": true,
+		"untrustedWorkspaces": {
+			"supported": true
+		}
+	},
+	"contributes": {
+		"commands": [
+			{
+				"command": "positron-mcp-python.showStatus",
+				"title": "Show MCP Python Bridge Status",
+				"category": "Positron MCP Python"
+			}
+		]
+	},
+	"scripts": {
+		"compile": "gulp compile-extension:positron-mcp-python",
+		"watch": "gulp watch-extension:positron-mcp-python",
+		"vscode:prepublish": "npm run build-ext",
+		"build-ext": "node ../../node_modules/gulp/bin/gulp.js --gulpfile ../../build/gulpfile.extensions.js compile-extension:positron-mcp-python ./tsconfig.json"
+	},
+	"dependencies": {
+		"express": "^4.22.0"
+	},
+	"devDependencies": {
+		"@types/express": "^4.17.17",
+		"@types/node": "22.x"
+	},
+	"repository": {
+		"type": "git",
+		"url": "https://github.com/posit-dev/positron.git"
+	}
+}

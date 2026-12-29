@@ -1,0 +1,4 @@
+{
+	"displayName": "Positron MCP: Python Bridge",
+	"description": "Exposes the active Python session as an MCP server for Claude Code"
+}
